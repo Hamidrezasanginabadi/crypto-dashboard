@@ -1,0 +1,85 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Live Crypto Prices</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+    <h1>Live Crypto Prices</h1>
+    <canvas id="priceChart" width="800" height="400"></canvas>
+
+    <script>
+        async function fetchData() {
+            const res = await fetch('/api/latest?limit=60');
+            const data = await res.json();
+            return data.items;
+        }
+
+        function groupBySymbol(items) {
+            const map = {};
+            for (const it of items) {
+                if (!map[it.symbol]) map[it.symbol] = [];
+                map[it.symbol].push(it);
+            }
+            return map;
+        }
+
+        async function drawChart() {
+            const items = await fetchData();
+            const grouped = groupBySymbol(items);
+
+            const datasets = [];
+            const labels = [];
+
+            const firstKey = Object.keys(grouped)[0];
+            if (!firstKey) return;
+            const base = grouped[firstKey].slice().reverse();
+            for (const it of base) {
+                const date = new Date(it.ts * 1000);
+                labels.push(date.toLocaleTimeString());
+            }
+
+            const colors = ['red','blue','green','orange','purple'];
+
+            let idx = 0;
+            for (const [symbol, arr] of Object.entries(grouped)) {
+                const sorted = arr.slice().reverse();
+                const prices = sorted.map(x => x.price);
+                datasets.push({
+                    label: symbol,
+                    data: prices,
+                    borderColor: colors[idx % colors.length],
+                    fill: false,
+                    tension: 0.1
+                });
+                idx++;
+            }
+
+            const ctx = document.getElementById('priceChart').getContext('2d');
+            new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: datasets
+                },
+                options: {
+                    responsive: true,
+                    scales: {
+                        x: {
+                            display: true,
+                            title: { display: true, text: 'Time' }
+                        },
+                        y: {
+                            display: true,
+                            title: { display: true, text: 'Price (USDT)' }
+                        }
+                    }
+                }
+            });
+        }
+
+        drawChart();
+    </script>
+</body>
+</html>
